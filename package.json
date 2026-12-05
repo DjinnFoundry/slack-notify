@@ -1,6 +1,6 @@
 {
   "name": "@djinnfoundry/slack-notify",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Avisos del estudio a un canal de Slack por incoming webhook, sin tumbar nunca a quien avisa.",
   "license": "MIT",
   "private": false,
