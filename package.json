@@ -1,0 +1,60 @@
+{
+  "name": "@djinnfoundry/slack-notify",
+  "version": "1.0.0",
+  "description": "Avisos del estudio a un canal de Slack por incoming webhook, sin tumbar nunca a quien avisa.",
+  "license": "MIT",
+  "private": false,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DjinnFoundry/slack-notify.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  },
+  "packageManager": "pnpm@11.28.13",
+  "keywords": [
+    "slack",
+    "incoming-webhook",
+    "notifications",
+    "cloudflare-workers"
+  ],
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.13.1",
+      "onFail": "error"
+    },
+    "packageManager": {
+      "name": "pnpm",
+      "version": "11.28.13",
+      "onFail": "warn"
+    }
+  }
+}
