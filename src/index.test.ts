@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { escapeSlack, postToSlack } from './index.js';
+import { describeSlackFailure, escapeSlack, postToSlack } from './index.js';
 
 const WEBHOOK = 'https://hooks.slack.com/services/T000/B000/secreto';
 
@@ -78,7 +78,10 @@ describe('postToSlack', () => {
       throw error;
     });
 
-    await expect(postToSlack(WEBHOOK, 'hola', { fetch: failing })).resolves.toEqual({ ok: false, reason: 'unreachable', error });
+    const post = await postToSlack(WEBHOOK, 'hola', { fetch: failing });
+
+    expect(post).toMatchObject({ ok: false, reason: 'unreachable' });
+    expect(post.ok === false && post.reason === 'unreachable' && post.error.name).toBe(error.name);
   });
 
   it('corta un Slack que no contesta a los timeoutMs', async () => {
@@ -89,7 +92,7 @@ describe('postToSlack', () => {
     const post = await postToSlack(WEBHOOK, 'hola', { fetch: hanging, timeoutMs: 5 });
 
     expect(post).toMatchObject({ ok: false, reason: 'unreachable' });
-    expect(post.ok === false && post.reason === 'unreachable' && (post.error as Error).name).toBe('TimeoutError');
+    expect(post.ok === false && post.reason === 'unreachable' && post.error.name).toBe('TimeoutError');
   });
 
   it('el resultado nunca lleva la URL del webhook, que es la credencial', async () => {
@@ -112,5 +115,47 @@ describe('escapeSlack', () => {
 
   it('escapa el & antes que el resto, sin escaparlo dos veces', () => {
     expect(escapeSlack('&lt;')).toBe('&amp;lt;');
+  });
+});
+
+describe('postToSlack, cuando fetch lanza', () => {
+  it('una URL mal escrita no sale en el error: fetch la cita entera en su mensaje', async () => {
+    const malformed = ` ${WEBHOOK}"`;
+    const quoting = vi.fn<typeof fetch>(async (url) => {
+      throw new TypeError(`Failed to parse URL from ${String(url)}`);
+    });
+
+    const post = await postToSlack(malformed, 'hola', { fetch: quoting });
+
+    if (post.ok || post.reason !== 'unreachable') throw new Error('se esperaba unreachable');
+    expect(post.error.name).toBe('TypeError');
+    expect(JSON.stringify(post) + post.error.message + String(post.error.stack)).not.toContain('hooks.slack.com');
+    expect(describeSlackFailure(post)).toBe('Slack unreachable: TypeError');
+  });
+
+  it('lo que lanza fetch sin ser un Error queda como Error sin su texto', async () => {
+    const throwing = vi.fn<typeof fetch>(async () => {
+      throw `boom ${WEBHOOK}`;
+    });
+
+    const post = await postToSlack(WEBHOOK, 'hola', { fetch: throwing });
+
+    expect(post.ok === false && post.reason === 'unreachable' && post.error.message).toBe('Error');
+  });
+});
+
+describe('describeSlackFailure', () => {
+  it('dice qué contestó Slack', () => {
+    expect(describeSlackFailure({ ok: false, reason: 'rejected', status: 404, detail: 'no_service' })).toBe('Slack answered 404: no_service');
+  });
+
+  it('dice por qué no hubo respuesta, con el nombre del error', () => {
+    const error = new Error('TimeoutError');
+    error.name = 'TimeoutError';
+    expect(describeSlackFailure({ ok: false, reason: 'unreachable', error })).toBe('Slack unreachable: TimeoutError');
+  });
+
+  it('dice que no hay webhook', () => {
+    expect(describeSlackFailure({ ok: false, reason: 'not_configured' })).toBe('Slack webhook not configured');
   });
 });

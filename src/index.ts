@@ -3,7 +3,9 @@
  *
  * La URL del webhook lleva dentro el canal y es la credencial, así que quien
  * avisa solo guarda un secreto y no maneja tokens. Lo que vuelve nunca la
- * contiene: un resultado se puede registrar o mandar a Sentry tal cual.
+ * contiene: un resultado se puede registrar o mandar a Sentry tal cual. Por
+ * eso de un `fetch` que lanza solo se guarda el nombre del error: su mensaje
+ * cita la URL entera cuando está mal escrita.
  *
  * Nunca lanza. Quien avisa ya ha hecho su trabajo (guardar un alta, cobrar) y
  * un Slack caído no puede deshacerlo; decide él qué hacer con un aviso que no
@@ -17,8 +19,12 @@ export type SlackPost =
   | { ok: false; reason: 'not_configured' }
   /** Slack contestó con un estado que no es 2xx. `detail` es su respuesta, recortada. */
   | { ok: false; reason: 'rejected'; status: number; detail: string }
-  /** No hubo respuesta: la red falló o pasaron `timeoutMs`. */
-  | { ok: false; reason: 'unreachable'; error: unknown };
+  /**
+   * No hubo respuesta: la red falló, pasaron `timeoutMs` o la URL no es una
+   * URL. `error` lleva el nombre del error original (`TimeoutError`,
+   * `TypeError`) y nada de su mensaje.
+   */
+  | { ok: false; reason: 'unreachable'; error: Error };
 
 export interface PostOptions {
   /** Por defecto, el `fetch` global. */
@@ -54,13 +60,32 @@ export async function postToSlack(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    return { ok: false, reason: 'unreachable', error };
+    return { ok: false, reason: 'unreachable', error: nameOnly(error) };
   }
 
   if (response.ok) return { ok: true };
 
   const detail = await response.text().catch(() => '');
   return { ok: false, reason: 'rejected', status: response.status, detail: detail.slice(0, MAX_DETAIL) };
+}
+
+function nameOnly(thrown: unknown): Error {
+  const name = thrown instanceof Error ? thrown.name : 'Error';
+  const error = new Error(name);
+  error.name = name;
+  return error;
+}
+
+/** Un aviso que no llegó, en una línea para un log o para Sentry. Sin la URL. */
+export function describeSlackFailure(post: Exclude<SlackPost, { ok: true }>): string {
+  switch (post.reason) {
+    case 'not_configured':
+      return 'Slack webhook not configured';
+    case 'rejected':
+      return `Slack answered ${post.status}: ${post.detail}`;
+    case 'unreachable':
+      return `Slack unreachable: ${post.error.name}`;
+  }
 }
 
 /**
