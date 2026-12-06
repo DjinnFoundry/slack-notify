@@ -13,10 +13,10 @@ y que devuelve qué pasó sin incluir la URL del webhook, que es la credencial.
 ## Uso
 
 ```ts
-import { postToSlack, escapeSlack } from '@djinnfoundry/slack-notify';
+import { postToSlack, escapeSlack, describeSlackFailure } from '@djinnfoundry/slack-notify';
 
 const post = await postToSlack(env.SLACK_WEBHOOK_URL, `*Alta nueva* — ${escapeSlack(empresa)}`);
-if (!post.ok && post.reason !== 'not_configured') console.error('Slack', post);
+if (!post.ok && post.reason !== 'not_configured') console.error(describeSlackFailure(post));
 ```
 
 En un Worker, el aviso va en `ctx.waitUntil` para no retrasar la respuesta:
@@ -30,9 +30,12 @@ ctx.waitUntil(postToSlack(env.SLACK_WEBHOOK_URL, 'Alta nueva.').then(report));
 | `{ ok: true }` | Slack aceptó el aviso |
 | `{ ok: false, reason: 'not_configured' }` | sin webhook; no se llamó a nadie. Es lo que quieren local y los tests |
 | `{ ok: false, reason: 'rejected', status, detail }` | Slack contestó con un estado que no es 2xx; `detail` es su respuesta (`no_service`, `invalid_token`…), recortada a 200 caracteres |
-| `{ ok: false, reason: 'unreachable', error }` | fallo de red, o pasaron `timeoutMs` (10 s por defecto) |
+| `{ ok: false, reason: 'unreachable', error }` | fallo de red, URL mal escrita, o pasaron `timeoutMs` (10 s por defecto). `error` lleva solo el nombre del error original: el mensaje de `fetch` cita la URL cuando no la entiende |
 
 Opciones: `fetch` (para los tests) y `timeoutMs`.
+
+`describeSlackFailure(post)` da el fallo en una línea para un log o para Sentry
+(`Slack answered 404: no_service`, `Slack unreachable: TimeoutError`).
 
 `escapeSlack` escapa `&`, `<` y `>`, que Slack lee como menciones (`<!channel>`)
 y enlaces. Todo texto que venga de fuera pasa por ella.
