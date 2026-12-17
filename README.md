@@ -19,6 +19,20 @@ const post = await postToSlack(env.SLACK_WEBHOOK_URL, `*Alta nueva* — ${escape
 if (!post.ok && post.reason !== 'not_configured') console.error(describeSlackFailure(post));
 ```
 
+Un aviso con botones o varias secciones va con bloques de
+[Block Kit](https://docs.slack.dev/block-kit/). `text` es lo que sale en la
+notificación y donde los bloques no se pintan:
+
+```ts
+await postToSlack(env.SLACK_WEBHOOK_URL, {
+  text: 'Alta nueva. Panel: https://app.example.com/admin',
+  blocks: [
+    { type: 'section', text: { type: 'mrkdwn', text: '*Alta nueva*' } },
+    { type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Abrir el panel' }, url: 'https://app.example.com/admin' }] },
+  ],
+});
+```
+
 En un Worker, el aviso va en `ctx.waitUntil` para no retrasar la respuesta:
 
 ```ts
