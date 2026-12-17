@@ -29,6 +29,26 @@ describe('postToSlack', () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it('manda un mensaje con bloques de Block Kit y su texto de respaldo', async () => {
+    const fetch = answering(new Response('ok'));
+    const blocks = [
+      { type: 'section', text: { type: 'mrkdwn', text: '*Alta nueva*' } },
+      { type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Abrir' }, url: 'https://example.com/admin' }] },
+    ];
+
+    await expect(postToSlack(WEBHOOK, { text: 'Alta nueva', blocks }, { fetch })).resolves.toEqual({ ok: true });
+
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({ text: 'Alta nueva', blocks });
+  });
+
+  it('un mensaje sin bloques sale igual que el texto solo', async () => {
+    const fetch = answering(new Response('ok'));
+
+    await postToSlack(WEBHOOK, { text: 'Alta nueva' }, { fetch });
+
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({ text: 'Alta nueva' });
+  });
+
   it('usa el fetch global si no se le da otro', async () => {
     const fetch = answering(new Response('ok'));
     vi.stubGlobal('fetch', fetch);

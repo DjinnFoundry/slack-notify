@@ -36,17 +36,31 @@ export interface PostOptions {
   timeoutMs?: number;
 }
 
+/**
+ * Un aviso con bloques de Block Kit (secciones, contexto, botones). `text` es
+ * lo que sale en la notificación del móvil y donde no se pintan los bloques:
+ * Slack lo pide junto a ellos.
+ */
+export interface SlackMessage {
+  text: string;
+  blocks?: readonly SlackBlock[];
+}
+
+/** Un bloque de Block Kit tal como lo describe Slack: el paquete no lo valida. */
+export type SlackBlock = { type: string } & Record<string, unknown>;
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_DETAIL = 200;
 
 /**
- * Manda `text` al canal del webhook. Sin webhook no hace nada y devuelve
- * `not_configured`. Es texto con el formato de Slack (`*negrita*`, enlaces
- * `<url|texto>`): lo que venga de fuera pasa antes por `escapeSlack`.
+ * Manda el aviso al canal del webhook: un texto o un `SlackMessage` con
+ * bloques. Sin webhook no hace nada y devuelve `not_configured`. Es texto con
+ * el formato de Slack (`*negrita*`, enlaces `<url|texto>`): lo que venga de
+ * fuera pasa antes por `escapeSlack`.
  */
 export async function postToSlack(
   webhookUrl: string | undefined,
-  text: string,
+  message: string | SlackMessage,
   { fetch: fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: PostOptions = {},
 ): Promise<SlackPost> {
   if (!webhookUrl) return { ok: false, reason: 'not_configured' };
@@ -56,7 +70,7 @@ export async function postToSlack(
     response = await fetchImpl(webhookUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(typeof message === 'string' ? { text: message } : message),
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
